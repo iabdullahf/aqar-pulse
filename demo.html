@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>عقار نبض — مؤشر السوق العقاري السعودي</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --ink:#0b0f1a;
+  --ink2:#111827;
+  --ink3:#1a2235;
+  --gold:#c8a45a;
+  --gold2:#e8c97a;
+  --golddim:rgba(200,164,90,.13);
+  --teal:#20d4b8;
+  --tealdim:rgba(32,212,184,.1);
+  --red:#f16a6a;
+  --green:#34d39a;
+  --border:rgba(255,255,255,.07);
+  --border2:rgba(255,255,255,.13);
+  --text:#dde3ef;
+  --muted:#6b7a96;
+  --faint:#2a3347;
+  --r:12px
+}
+html{scroll-behavior:smooth}
+body{font-family:'Tajawal',sans-serif;background:var(--ink);color:var(--text);min-height:100vh;overflow-x:hidden}
+
+/* noise overlay */
+body::after{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.03'/%3E%3C/svg%3E");pointer-events:none;z-index:999;opacity:.4}
+
+/* glow */
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 70% 40% at 15% 10%,rgba(200,164,90,.06) 0,transparent 55%),radial-gradient(ellipse 50% 35% at 85% 85%,rgba(32,212,184,.05) 0,transparent 55%);pointer-events:none;z-index:0}
+
+/* ── HEADER ── */
+header{position:sticky;top:0;z-index:100;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);background:rgba(11,15,26,.88);border-bottom:1px solid var(--border);height:60px;display:flex;align-items:center;justify-content:space-between;padding:0 32px}
+.brand{display:flex;align-items:center;gap:10px;font-size:1.25rem;font-weight:900;letter-spacing:-.02em}
+.brand-dot{width:22px;height:22px;background:var(--gold);border-radius:50%;position:relative;flex-shrink:0}
+.brand-dot::after{content:'';position:absolute;inset:-5px;border-radius:50%;border:1.5px solid var(--gold);animation:ring 2.2s ease-out infinite}
+@keyframes ring{0%{transform:scale(1);opacity:.5}100%{transform:scale(1.9);opacity:0}}
+.brand span{color:var(--gold)}
+.hright{display:flex;align-items:center;gap:12px}
+.pill-live{display:flex;align-items:center;gap:6px;background:var(--tealdim);border:1px solid rgba(32,212,184,.18);border-radius:20px;padding:4px 14px;font-size:.75rem;color:var(--teal);font-weight:500}
+.pill-live i{width:7px;height:7px;background:var(--teal);border-radius:50%;animation:blink 1.6s ease infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.pill-demo{background:var(--golddim);border:1px solid rgba(200,164,90,.25);border-radius:20px;padding:4px 14px;font-size:.75rem;color:var(--gold);font-weight:600}
+.btn-cta{background:var(--gold);color:var(--ink);border:none;border-radius:8px;padding:8px 20px;font-family:'Tajawal',sans-serif;font-size:.85rem;font-weight:700;cursor:pointer;transition:.2s}
+.btn-cta:hover{background:var(--gold2);transform:translateY(-1px)}
+
+/* ── MAIN ── */
+main{position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:32px 24px 64px}
+
+/* ── HERO ── */
+.hero{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-bottom:32px}
+.hero-left h1{font-size:1.8rem;font-weight:900;line-height:1.15;letter-spacing:-.02em}
+.hero-left h1 em{font-style:normal;color:var(--gold)}
+.hero-left p{color:var(--muted);font-size:.9rem;margin-top:8px}
+.hero-right{display:flex;gap:10px;flex-wrap:wrap}
+
+/* filter pills */
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:28px;align-items:center}
+.flabel{font-size:.75rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin-left:4px}
+.fp{background:var(--ink3);border:1px solid var(--border);color:var(--muted);border-radius:24px;padding:7px 16px;font-family:'Tajawal',sans-serif;font-size:.85rem;cursor:pointer;transition:.18s;font-weight:500}
+.fp:hover{border-color:var(--gold);color:var(--text)}
+.fp.on{background:var(--golddim);border-color:var(--gold);color:var(--gold);font-weight:700}
+
+/* ── KPI ROW ── */
+.krow{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+@media(max-width:900px){.krow{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:500px){.krow{grid-template-columns:1fr}}
+
+.kcard{background:var(--ink2);border:1px solid var(--border);border-radius:var(--r);padding:20px 18px;position:relative;overflow:hidden;transition:.2s;animation:up .5s ease both}
+.kcard:hover{border-color:var(--border2);transform:translateY(-2px)}
+@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+.kcard:nth-child(1){animation-delay:.05s}.kcard:nth-child(2){animation-delay:.1s}.kcard:nth-child(3){animation-delay:.15s}.kcard:nth-child(4){animation-delay:.2s}
+
+.kcard::before{content:'';position:absolute;top:0;right:0;width:64px;height:64px;border-radius:0 var(--r) 0 64px}
+.kcard.g::before{background:var(--gold);opacity:.07}
+.kcard.t::before{background:var(--teal);opacity:.07}
+.kcard.b::before{background:#60a5fa;opacity:.07}
+.kcard.r::before{background:var(--red);opacity:.07}
+
+.kicon{font-size:1.2rem;margin-bottom:10px}
+.klabel{font-size:.7rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px}
+.kval{font-size:1.85rem;font-weight:900;line-height:1;margin-bottom:7px}
+.kcard.g .kval{color:var(--gold)}.kcard.t .kval{color:var(--teal)}.kcard.b .kval{color:#60a5fa}.kcard.r .kval{color:var(--red)}
+.kunit{font-size:.78rem;font-weight:400;opacity:.55;margin-right:3px}
+.ktag{display:inline-flex;align-items:center;gap:4px;font-size:.75rem;padding:3px 9px;border-radius:4px;font-weight:600}
+.ktag.up{background:rgba(52,211,154,.12);color:var(--green)}
+.ktag.dn{background:rgba(241,106,106,.12);color:var(--red)}
+.ktag.nt{background:rgba(107,122,150,.12);color:var(--muted)}
+
+/* ── MAIN CONTENT GRID ── */
+.cgrid{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:20px}
+@media(max-width:900px){.cgrid{grid-template-columns:1fr}}
+.cgrid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px}
+@media(max-width:750px){.cgrid2{grid-template-columns:1fr}}
+
+.card{background:var(--ink2);border:1px solid var(--border);border-radius:var(--r);padding:22px;animation:up .5s .25s ease both}
+.card2{animation-delay:.3s}.card3{animation-delay:.35s}.card4{animation-delay:.4s}
+
+.ch{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:18px}
+.ct{font-size:1rem;font-weight:700;color:var(--text)}
+.cs{font-size:.73rem;color:var(--muted);margin-top:3px}
+.cbadge{font-size:.7rem;background:var(--golddim);border:1px solid rgba(200,164,90,.2);color:var(--gold);padding:3px 10px;border-radius:4px;font-weight:600;white-space:nowrap}
+.cbadge2{font-size:.7rem;background:var(--tealdim);border:1px solid rgba(32,212,184,.2);color:var(--teal);padding:3px 10px;border-radius:4px;font-weight:600}
+
+/* ── TABLE ── */
+.tcard{background:var(--ink2);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;margin-bottom:20px;animation:up .5s .45s ease both}
+.thead2{padding:16px 22px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+table{width:100%;border-collapse:collapse}
+thead th{padding:9px 20px;text-align:right;font-size:.68rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;background:rgba(255,255,255,.02);border-bottom:1px solid var(--border)}
+tbody tr{border-bottom:1px solid var(--border);transition:background .14s}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:rgba(255,255,255,.025)}
+td{padding:13px 20px;font-size:.86rem}
+.tc{font-weight:700;color:var(--text)}
+.tp{font-weight:900;color:var(--gold);font-size:.95rem}
+.tm{color:var(--muted)}
+.rank{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;font-size:.7rem;font-weight:800;background:var(--faint);color:var(--muted);margin-left:6px}
+.rank.r1{background:rgba(200,164,90,.15);color:var(--gold)}
+.rank.r2{background:rgba(255,255,255,.07);color:var(--text)}
+.rank.r3{background:rgba(255,255,255,.04);color:var(--muted)}
+
+/* ── DISTRICT HEATMAP ── */
+.hmap{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media(max-width:600px){.hmap{grid-template-columns:repeat(2,1fr)}}
+.htile{background:var(--ink3);border:1px solid var(--border);border-radius:10px;padding:14px 12px;cursor:pointer;transition:.2s;position:relative;overflow:hidden}
+.htile:hover{border-color:var(--gold);transform:translateY(-2px)}
+.htile::before{content:'';position:absolute;inset:0;opacity:0;transition:.2s;background:var(--golddim)}
+.htile:hover::before{opacity:1}
+.hn{font-size:.8rem;font-weight:700;color:var(--text);margin-bottom:4px;position:relative}
+.hp{font-size:1.2rem;font-weight:900;color:var(--gold);position:relative}
+.hunit{font-size:.65rem;color:var(--muted);position:relative}
+.hbar{position:absolute;bottom:0;left:0;height:3px;border-radius:0 2px 0 0;background:linear-gradient(90deg,var(--gold),transparent)}
+
+/* ── TICKER ── */
+.ticker-wrap{background:var(--ink3);border-top:1px solid var(--border);border-bottom:1px solid var(--border);overflow:hidden;height:36px;display:flex;align-items:center;margin-bottom:24px}
+.ticker{display:flex;gap:0;animation:ticker 32s linear infinite;white-space:nowrap}
+@keyframes ticker{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+.tick{display:inline-flex;align-items:center;gap:8px;padding:0 28px;font-size:.75rem;color:var(--muted);border-right:1px solid var(--border)}
+.tick strong{color:var(--text);font-weight:700}
+.tick .u{color:var(--green)}.tick .d{color:var(--red)}
+
+/* ── PAYWALL OVERLAY ── */
+.paywall{position:relative;overflow:hidden;border-radius:var(--r)}
+.paywall::after{content:'';position:absolute;inset:0;background:linear-gradient(to bottom,transparent 30%,var(--ink2) 80%);z-index:10;pointer-events:none;border-radius:var(--r)}
+.pw-cta{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);z-index:20;text-align:center}
+.pw-cta p{font-size:.82rem;color:var(--muted);margin-bottom:10px}
+.pw-btn{background:var(--gold);color:var(--ink);border:none;border-radius:8px;padding:10px 28px;font-family:'Tajawal',sans-serif;font-size:.9rem;font-weight:800;cursor:pointer;box-shadow:0 4px 20px rgba(200,164,90,.3);transition:.2s}
+.pw-btn:hover{background:var(--gold2);transform:translateY(-1px)}
+
+/* ── PLANS ── */
+.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:28px;animation:up .5s .5s ease both}
+@media(max-width:700px){.plans{grid-template-columns:1fr}}
+.plan{background:var(--ink2);border:1px solid var(--border);border-radius:var(--r);padding:24px 20px;text-align:center;transition:.2s;position:relative}
+.plan.featured{border-color:var(--gold);background:linear-gradient(135deg,rgba(200,164,90,.06),var(--ink2))}
+.plan.featured::before{content:'الأكثر طلباً';position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:var(--gold);color:var(--ink);font-size:.7rem;font-weight:800;padding:3px 14px;border-radius:12px}
+.plan:hover{transform:translateY(-3px);border-color:var(--border2)}
+.plan.featured:hover{border-color:var(--gold2)}
+.pname{font-size:.8rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px}
+.pprice{font-size:2.2rem;font-weight:900;color:var(--text);line-height:1;margin-bottom:4px}
+.plan.featured .pprice{color:var(--gold)}
+.pcurr{font-size:.85rem;font-weight:400;color:var(--muted);vertical-align:top;margin-top:6px;display:inline-block}
+.pperiod{font-size:.78rem;color:var(--muted);margin-bottom:18px}
+.pfeats{list-style:none;text-align:right;margin-bottom:20px}
+.pfeats li{font-size:.83rem;color:var(--muted);padding:5px 0;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.pfeats li:last-child{border-bottom:none}
+.pfeats li::before{content:'✓';color:var(--green);font-weight:800;flex-shrink:0}
+.plan.featured .pfeats li::before{color:var(--gold)}
+.pbtn{width:100%;background:var(--faint);color:var(--text);border:1px solid var(--border2);border-radius:8px;padding:10px;font-family:'Tajawal',sans-serif;font-size:.9rem;font-weight:700;cursor:pointer;transition:.2s}
+.plan.featured .pbtn{background:var(--gold);color:var(--ink);border:none;box-shadow:0 4px 16px rgba(200,164,90,.25)}
+.pbtn:hover{filter:brightness(1.1);transform:translateY(-1px)}
+
+/* modal */
+.mo{display:none;position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.7);backdrop-filter:blur(8px);align-items:center;justify-content:center}
+.mo.open{display:flex}
+.mbox{background:var(--ink2);border:1px solid var(--border2);border-radius:var(--r);padding:32px;width:100%;max-width:440px;text-align:center;animation:up .2s ease}
+.mbox h2{font-size:1.3rem;font-weight:900;margin-bottom:8px;color:var(--gold)}
+.mbox p{color:var(--muted);font-size:.9rem;margin-bottom:24px;line-height:1.6}
+.mbox input{width:100%;background:var(--ink3);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:12px 14px;font-family:'Tajawal',sans-serif;font-size:.95rem;outline:none;margin-bottom:12px;text-align:right}
+.mbox input:focus{border-color:var(--gold)}
+.mbox button{width:100%;background:var(--gold);color:var(--ink);border:none;border-radius:8px;padding:12px;font-family:'Tajawal',sans-serif;font-size:1rem;font-weight:800;cursor:pointer;transition:.2s}
+.mbox button:hover{background:var(--gold2)}
+.mclose{float:left;background:none;border:none;color:var(--muted);font-size:1.3rem;cursor:pointer;line-height:1;padding:0;margin-bottom:8px}
+
+footer{text-align:center;padding:20px;color:var(--muted);font-size:.75rem;border-top:1px solid var(--border);position:relative;z-index:1}
+footer a{color:var(--gold);text-decoration:none}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand"><div class="brand-dot"></div>عقار <span>نبض</span></div>
+  <div class="hright">
+    <div class="pill-live"><i></i> بيانات Bayut + Aqar.fm</div>
+    <div class="pill-demo">نسخة تجريبية</div>
+    <button class="btn-cta" onclick="openModal('اشتراك')">ابدأ مجاناً</button>
+  </div>
+</header>
+
+<!-- TICKER -->
+<div class="ticker-wrap">
+  <div class="ticker" id="ticker"></div>
+</div>
+
+<main>
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-left">
+      <h1>مؤشر السوق العقاري <em>السعودي</em></h1>
+      <p>بيانات يومية من Bayut و Aqar.fm — أسعار الطلب لكل حي بشكل مجمّع</p>
+    </div>
+  </div>
+
+  <!-- FILTERS -->
+  <div class="filters">
+    <span class="flabel">المدينة</span>
+    <button class="fp on" onclick="setCity('الرياض',this)">الرياض</button>
+    <button class="fp" onclick="setCity('جدة',this)">جدة</button>
+    <button class="fp" onclick="setCity('الدمام',this)">الدمام</button>
+    <button class="fp" onclick="setCity('مكة',this)">مكة</button>
+    <span class="flabel" style="margin-right:12px">النوع</span>
+    <button class="fp on" onclick="setType('فيلا',this)">فيلا</button>
+    <button class="fp" onclick="setType('شقة',this)">شقة</button>
+    <button class="fp" onclick="setType('أرض',this)">أرض</button>
+    <span class="flabel" style="margin-right:12px">الصفقة</span>
+    <button class="fp on" onclick="setTx('بيع',this)">بيع</button>
+    <button class="fp" onclick="setTx('إيجار',this)">إيجار</button>
+  </div>
+
+  <!-- KPIs -->
+  <div class="krow">
+    <div class="kcard g">
+      <div class="kicon">💰</div>
+      <div class="klabel">متوسط سعر الطلب</div>
+      <div class="kval"><span id="k1">3,421</span><span class="kunit">ر.س/م²</span></div>
+      <span class="ktag up" id="k1t">↑ 4.2%</span>
+    </div>
+    <div class="kcard t">
+      <div class="kicon">📋</div>
+      <div class="klabel">إعلانات نشطة اليوم</div>
+      <div class="kval"><span id="k2">14,872</span></div>
+      <span class="ktag dn" id="k2t">↓ 1.8%</span>
+    </div>
+    <div class="kcard b">
+      <div class="kicon">📐</div>
+      <div class="klabel">متوسط المساحة المعروضة</div>
+      <div class="kval"><span id="k3">342</span><span class="kunit">م²</span></div>
+      <span class="ktag nt" id="k3t">→ 0.3%</span>
+    </div>
+    <div class="kcard r">
+      <div class="kicon">⚡</div>
+      <div class="klabel">أعلى حي طلباً</div>
+      <div class="kval" style="font-size:1.3rem" id="k4">النرجس</div>
+      <span class="ktag up">↑ 6.1%</span>
+    </div>
+  </div>
+
+  <!-- CHARTS ROW -->
+  <div class="cgrid">
+    <div class="card">
+      <div class="ch">
+        <div><div class="ct">اتجاه متوسط سعر الطلب</div><div class="cs">آخر 30 يوم — ريال/م²</div></div>
+        <span class="cbadge" id="trendCity">الرياض · فيلا · بيع</span>
+      </div>
+      <canvas id="trendC" height="110"></canvas>
+    </div>
+    <div class="card card2">
+      <div class="ch">
+        <div><div class="ct">توزيع الإعلانات</div><div class="cs">حسب نوع العقار</div></div>
+        <span class="cbadge2">اليوم</span>
+      </div>
+      <canvas id="donutC" height="160"></canvas>
+    </div>
+  </div>
+
+  <!-- DISTRICTS + BAR -->
+  <div class="cgrid2">
+    <div class="card card3">
+      <div class="ch"><div><div class="ct">أعلى الأحياء طلباً</div><div class="cs">متوسط سعر الطلب — ر.س/م²</div></div></div>
+      <div class="hmap" id="hmap"></div>
+    </div>
+    <div class="card card4 paywall">
+      <div class="ch"><div><div class="ct">مقارنة المدن</div><div class="cs">متوسط سعر الطلب الشهري</div></div></div>
+      <canvas id="barC" height="200"></canvas>
+      <div class="pw-cta">
+        <p>اشترك لرؤية مقارنة كاملة بين جميع المدن</p>
+        <button class="pw-btn" onclick="openModal('مقارنة المدن')">اشترك الآن</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TABLE -->
+  <div class="tcard">
+    <div class="thead2">
+      <div><div class="ct">تفصيل الأحياء</div><div class="cs" style="font-size:.73rem;color:var(--muted);margin-top:3px">مرتبة حسب متوسط السعر — <span id="tdate"></span></div></div>
+    </div>
+    <table>
+      <thead><tr>
+        <th>#</th><th>الحي</th><th>المدينة</th>
+        <th>متوسط الطلب (ر.س/م²)</th><th>إعلانات نشطة</th>
+        <th>متوسط المساحة</th><th>تغيير أسبوعي</th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <!-- PRICING PLANS -->
+  <h2 style="font-size:1.4rem;font-weight:900;margin-bottom:8px;text-align:center">اختر خطتك</h2>
+  <p style="text-align:center;color:var(--muted);font-size:.88rem;margin-bottom:24px">بيانات يومية لكل الأحياء — بدون عقود ملزمة</p>
+  <div class="plans">
+    <div class="plan">
+      <div class="pname">مجاني</div>
+      <div class="pprice"><span class="pcurr">ر.س</span> 0</div>
+      <div class="pperiod">للأبد</div>
+      <ul class="pfeats">
+        <li>3 مدن رئيسية</li>
+        <li>متوسط يومي فقط</li>
+        <li>تأخير 48 ساعة</li>
+        <li>بدون تفاصيل الأحياء</li>
+      </ul>
+      <button class="pbtn" onclick="openModal('مجاني')">ابدأ مجاناً</button>
+    </div>
+    <div class="plan featured">
+      <div class="pname">احترافي</div>
+      <div class="pprice"><span class="pcurr">ر.س</span> 299</div>
+      <div class="pperiod">شهرياً</div>
+      <ul class="pfeats">
+        <li>كل المدن والأحياء</li>
+        <li>بيانات يومية لحظية</li>
+        <li>مقارنة تاريخية كاملة</li>
+        <li>تنبيهات تغير السعر</li>
+        <li>تصدير Excel / CSV</li>
+      </ul>
+      <button class="pbtn" onclick="openModal('احترافي')">جرّب 7 أيام مجاناً</button>
+    </div>
+    <div class="plan">
+      <div class="pname">مؤسسات</div>
+      <div class="pprice" style="font-size:1.5rem">تواصل معنا</div>
+      <div class="pperiod">سنوياً</div>
+      <ul class="pfeats">
+        <li>API مباشر</li>
+        <li>بيانات خام JSON</li>
+        <li>تقارير مخصصة</li>
+        <li>دعم مخصص</li>
+        <li>SLA مضمون</li>
+      </ul>
+      <button class="pbtn" onclick="openModal('مؤسسات')">تواصل معنا</button>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  البيانات من <a href="https://bayut.sa" target="_blank">Bayut.sa</a> و
+  <a href="https://aqar.fm" target="_blank">Aqar.fm</a> — أسعار طلب مجمّعة |
+  <a href="#">سياسة الخصوصية</a> | <a href="#">اتصل بنا</a>
+</footer>
+
+<!-- MODAL -->
+<div class="mo" id="modal" onclick="if(event.target===this)closeModal()">
+  <div class="mbox">
+    <button class="mclose" onclick="closeModal()">✕</button>
+    <h2>🚀 ابدأ تجربتك المجانية</h2>
+    <p>أدخل بريدك الإلكتروني وسنتواصل معك خلال 24 ساعة<br><strong id="mplan" style="color:var(--gold)"></strong></p>
+    <input type="email" placeholder="بريدك الإلكتروني" id="memail">
+    <input type="text" placeholder="اسمك (اختياري)" id="mname">
+    <button onclick="submitLead()">أرسل الطلب</button>
+  </div>
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────
+const CITIES = {
+  'الرياض': {
+    فيلا: {
+      بيع: {
+        kpis: { avg:3421, listings:14872, area:342, topDistrict:'النرجس', avgChg:4.2, listChg:-1.8, areaChg:0.3, topChg:6.1 },
+        trend: [3180,3200,3240,3210,3280,3310,3290,3340,3380,3350,3390,3410,3420,3440,3460,3430,3450,3480,3470,3490,3500,3510,3490,3520,3540,3550,3530,3560,3590,3421],
+        districts:[
+          {n:'النرجس',p:4100,cnt:842,area:380,chg:6.1},
+          {n:'الملقا',p:3850,cnt:723,area:410,chg:3.2},
+          {n:'العليا',p:5200,cnt:412,area:280,chg:2.8},
+          {n:'الياسمين',p:3600,cnt:654,area:355,chg:1.9},
+          {n:'حطين',p:4800,cnt:398,area:420,chg:-0.5},
+          {n:'المونسية',p:3200,cnt:540,area:340,chg:5.3}
+        ]
+      },
+      إيجار: {
+        kpis:{avg:42,listings:9840,area:342,topDistrict:'العليا',avgChg:5.2,listChg:2.1,areaChg:-0.2,topChg:4.1},
+        trend:[38,38.5,39,39.2,39.5,40,40,40.5,40.8,41,41.2,41.5,41.8,42,42.2,41.9,42,42.3,42.5,42.3,42.6,42.8,42.5,42.7,43,43.2,42.9,43.1,43.4,42],
+        districts:[{n:'العليا',p:68,cnt:1200,area:180,chg:4.1},{n:'الروضة',p:55,cnt:980,area:210,chg:2.8},{n:'المروج',p:48,cnt:870,area:220,chg:1.5},{n:'الربوة',p:44,cnt:760,area:195,chg:3.2},{n:'الورود',p:40,cnt:650,area:205,chg:-1.1},{n:'السليمانية',p:72,cnt:420,area:160,chg:2.0}]
+      }
+    },
+    شقة:{
+      بيع:{kpis:{avg:2850,listings:18420,area:155,topDistrict:'العليا',avgChg:3.1,listChg:0.8,areaChg:-0.5,topChg:4.8},trend:[2600,2620,2640,2630,2660,2680,2700,2690,2710,2730,2750,2740,2760,2780,2800,2790,2810,2830,2820,2840,2860,2850,2870,2890,2880,2900,2880,2900,2920,2850],districts:[{n:'العليا',p:4200,cnt:2100,area:140,chg:4.8},{n:'الروضة',p:3100,cnt:1840,area:162,chg:2.3},{n:'السليمانية',p:4800,cnt:980,area:130,chg:1.9},{n:'الملز',p:2400,cnt:1620,area:170,chg:3.4},{n:'الورود',p:2900,cnt:1380,area:158,chg:-0.8},{n:'البديعة',p:2600,cnt:1240,area:165,chg:2.1}]},
+      إيجار:{kpis:{avg:35,listings:22100,area:155,topDistrict:'السليمانية',avgChg:5.8,listChg:3.2,areaChg:0.2,topChg:7.2},trend:[30,30.5,31,31.2,31.5,32,32.3,32,32.5,33,33.2,33.5,33.8,34,34.2,34.5,34.8,34.6,35,35.2,35.5,35.3,35.6,35.8,36,35.9,36.2,36.5,36.3,35],districts:[{n:'السليمانية',p:55,cnt:2800,area:130,chg:7.2},{n:'العليا',p:62,cnt:2200,area:125,chg:5.1},{n:'الروضة',p:42,cnt:2600,area:158,chg:4.3},{n:'الملز',p:32,cnt:3100,area:168,chg:2.8},{n:'غرناطة',p:38,cnt:2400,area:155,chg:3.5},{n:'الحمراء',p:40,cnt:1900,area:148,chg:1.2}]}
+    },
+    أرض:{
+      بيع:{kpis:{avg:1850,listings:6240,area:750,topDistrict:'المحمدية',avgChg:-2.1,listChg:-5.3,areaChg:1.2,topChg:0.8},trend:[2100,2080,2060,2040,2020,2000,1980,1960,1940,1920,1900,1880,1860,1850,1840,1830,1820,1810,1800,1810,1820,1830,1840,1850,1860,1870,1860,1855,1860,1850],districts:[{n:'المحمدية',p:3200,cnt:520,area:800,chg:0.8},{n:'الخزامى',p:2800,cnt:480,area:750,chg:-1.2},{n:'النرجس',p:2400,cnt:540,area:700,chg:-0.5},{n:'الياسمين',p:2100,cnt:620,area:680,chg:-2.8},{n:'العارض',p:1800,cnt:580,area:820,chg:1.5},{n:'البر',p:900,cnt:840,area:900,chg:-4.2}]},
+      إيجار:{kpis:{avg:8,listings:420,area:750,topDistrict:'الملك فهد',avgChg:1.2,listChg:2.8,areaChg:0.5,topChg:3.1},trend:[7.2,7.3,7.4,7.4,7.5,7.6,7.6,7.7,7.8,7.8,7.9,8.0,8.0,8.1,8.1,8.2,8.2,8.3,8.3,8.4,8.4,8.3,8.4,8.5,8.5,8.4,8.5,8.5,8.6,8],districts:[{n:'الملك فهد',p:14,cnt:62,area:2000,chg:3.1},{n:'العليا',p:18,cnt:48,area:1200,chg:2.5},{n:'الصناعية',p:6,cnt:85,area:3500,chg:1.2},{n:'الأمانة',p:8,cnt:72,area:2200,chg:0.8},{n:'الشمال',p:5,cnt:90,area:4000,chg:-0.3},{n:'الجنوب',p:4,cnt:63,area:5000,chg:-1.5}]}
+    }
+  },
+  'جدة':{
+    فيلا:{بيع:{kpis:{avg:4200,listings:8640,area:360,topDistrict:'أبحر الشمالية',avgChg:5.8,listChg:1.2,areaChg:0.8,topChg:8.2},trend:[3800,3840,3880,3900,3920,3960,4000,3980,4020,4060,4080,4100,4120,4140,4160,4140,4160,4180,4170,4190,4210,4200,4220,4240,4230,4250,4240,4260,4280,4200],districts:[{n:'أبحر الشمالية',p:6800,cnt:420,area:480,chg:8.2},{n:'الحمراء',p:5200,cnt:380,area:380,chg:4.1},{n:'المحمدية',p:4800,cnt:460,area:350,chg:3.6},{n:'الشاطئ',p:7200,cnt:280,area:420,chg:6.4},{n:'الروضة',p:3800,cnt:540,area:320,chg:2.1},{n:'الصفا',p:3400,cnt:620,area:310,chg:1.8}]},إيجار:{kpis:{avg:52,listings:6200,area:360,topDistrict:'الحمراء',avgChg:6.1,listChg:2.8,areaChg:-0.3,topChg:7.4},trend:[46,46.5,47,47.2,47.6,48,48.3,48,48.5,49,49.3,49.5,49.8,50,50.3,50.5,50.8,50.6,51,51.3,51.6,51.4,51.8,52.1,52,52.3,52.6,52.4,52.8,52],districts:[{n:'الحمراء',p:78,cnt:820,area:300,chg:7.4},{n:'المحمدية',p:65,cnt:740,area:340,chg:5.2},{n:'الشاطئ',p:85,cnt:480,area:280,chg:6.8},{n:'الروضة',p:54,cnt:900,area:360,chg:3.1},{n:'الصفا',p:46,cnt:1040,area:380,chg:2.4},{n:'النهضة',p:42,cnt:1220,area:350,chg:1.8}]}},
+    شقة:{بيع:{kpis:{avg:3600,listings:12400,area:148,topDistrict:'الشاطئ',avgChg:4.2,listChg:0.5,areaChg:0.2,topChg:5.8},trend:[3300,3320,3350,3340,3380,3400,3420,3410,3440,3460,3480,3470,3500,3520,3540,3530,3550,3570,3560,3580,3600,3590,3620,3640,3630,3650,3640,3660,3680,3600],districts:[{n:'الشاطئ',p:5400,cnt:1200,area:130,chg:5.8},{n:'الحمراء',p:4200,cnt:1540,area:142,chg:3.9},{n:'المحمدية',p:3800,cnt:1820,area:150,chg:2.6},{n:'الروضة',p:2900,cnt:2100,area:162,chg:3.2},{n:'الصفا',p:2600,cnt:2400,area:168,chg:1.4},{n:'النزهة',p:2300,cnt:3340,area:172,chg:0.8}]},إيجار:{kpis:{avg:44,listings:16800,area:148,topDistrict:'الشاطئ',avgChg:6.3,listChg:3.4,areaChg:0.1,topChg:8.1},trend:[38,38.5,39,39.2,39.6,40,40.4,40.2,40.8,41.2,41.6,41.4,42,42.4,42.8,42.6,43,43.4,43.2,43.6,44,43.8,44.2,44.6,44.4,44.8,44.6,45,45.4,44],districts:[{n:'الشاطئ',p:68,cnt:1800,area:128,chg:8.1},{n:'الحمراء',p:56,cnt:2200,area:140,chg:6.2},{n:'المحمدية',p:50,cnt:2600,area:148,chg:4.8},{n:'الروضة',p:42,cnt:3100,area:160,chg:3.4},{n:'الصفا',p:38,cnt:3800,area:165,chg:2.1},{n:'النزهة',p:32,cnt:3300,area:170,chg:1.3}]}},
+    أرض:{بيع:{kpis:{avg:2400,listings:3820,area:680,topDistrict:'أبحر',avgChg:-1.8,listChg:-3.2,areaChg:0.9,topChg:1.4},trend:[2600,2580,2560,2540,2520,2500,2480,2460,2450,2440,2430,2420,2415,2410,2405,2400,2410,2420,2415,2420,2430,2425,2430,2440,2435,2445,2440,2445,2450,2400],districts:[{n:'أبحر',p:4200,cnt:280,area:800,chg:1.4},{n:'الشرفية',p:3100,cnt:340,area:650,chg:-0.8},{n:'المروة',p:2600,cnt:420,area:620,chg:-1.9},{n:'الرحمانية',p:2100,cnt:480,area:700,chg:-2.4},{n:'البغدادية',p:3800,cnt:220,area:580,chg:0.6},{n:'الشاطئ',p:5500,cnt:180,area:500,chg:2.8}]},إيجار:{kpis:{avg:10,listings:280,area:680,topDistrict:'الشرفية',avgChg:1.5,listChg:2.1,areaChg:0.8,topChg:2.4},trend:[9,9.1,9.2,9.2,9.3,9.4,9.4,9.5,9.5,9.6,9.7,9.7,9.8,9.8,9.9,9.9,10,10,10.1,10.1,10.2,10.1,10.2,10.3,10.2,10.3,10.4,10.3,10.4,10],districts:[{n:'الشرفية',p:16,cnt:42,area:1800,chg:2.4},{n:'الأمانة',p:12,cnt:52,area:2200,chg:1.8},{n:'الصناعية 1',p:7,cnt:68,area:3500,chg:1.2},{n:'الصناعية 2',p:6,cnt:74,area:4200,chg:0.8},{n:'الجديد',p:5,cnt:44,area:5000,chg:-0.6},{n:'الأول',p:4,cnt:38,area:6500,chg:-1.2}]}}
+  },
+  'الدمام':{فيلا:{بيع:{kpis:{avg:2800,listings:4200,area:310,topDistrict:'الفيصلية',avgChg:2.4,listChg:-0.8,areaChg:0.4,topChg:3.8},trend:[2650,2660,2670,2680,2690,2700,2710,2705,2715,2720,2730,2725,2735,2745,2750,2755,2760,2770,2765,2775,2780,2785,2790,2795,2800,2810,2805,2815,2820,2800],districts:[{n:'الفيصلية',p:3600,cnt:380,area:360,chg:3.8},{n:'العزيزية',p:3100,cnt:420,area:320,chg:2.4},{n:'الشاطئ',p:4200,cnt:280,area:400,chg:4.2},{n:'الجلوية',p:2800,cnt:480,area:300,chg:1.6},{n:'الحمراء',p:2400,cnt:540,area:280,chg:0.9},{n:'النور',p:2200,cnt:620,area:265,chg:-0.4}]},إيجار:{kpis:{avg:36,listings:3200,area:310,topDistrict:'الشاطئ',avgChg:3.2,listChg:1.4,areaChg:-0.1,topChg:5.1},trend:[33,33.2,33.5,33.4,33.7,34,34.2,34,34.4,34.7,35,34.8,35.1,35.4,35.6,35.4,35.7,36,35.8,36.1,36.4,36.2,36.5,36.8,36.6,36.9,36.7,37,37.2,36],districts:[{n:'الشاطئ',p:58,cnt:420,area:280,chg:5.1},{n:'الفيصلية',p:48,cnt:520,area:300,chg:3.6},{n:'العزيزية',p:42,cnt:600,area:310,chg:2.4},{n:'الجلوية',p:36,cnt:680,area:320,chg:1.8},{n:'الحمراء',p:30,cnt:540,area:330,chg:0.6},{n:'النور',p:26,cnt:440,area:340,chg:-0.8}]}},شقة:{بيع:{kpis:{avg:2200,listings:6800,area:138,topDistrict:'العزيزية',avgChg:1.8,listChg:0.4,areaChg:0.1,topChg:2.6},trend:[2100,2110,2115,2120,2125,2130,2135,2140,2145,2150,2155,2160,2155,2160,2165,2170,2175,2175,2180,2185,2185,2190,2192,2195,2198,2200,2202,2204,2206,2200],districts:[{n:'العزيزية',p:2900,cnt:920,area:130,chg:2.6},{n:'الفيصلية',p:2600,cnt:1100,area:138,chg:2.1},{n:'الشاطئ',p:3200,cnt:680,area:125,chg:3.2},{n:'الجلوية',p:1900,cnt:1340,area:145,chg:0.9},{n:'الحمراء',p:1700,cnt:1480,area:150,chg:0.4},{n:'النور',p:1500,cnt:1280,area:155,chg:-0.6}]},إيجار:{kpis:{avg:24,listings:8400,area:138,topDistrict:'العزيزية',avgChg:2.8,listChg:2.1,areaChg:0.2,topChg:4.2},trend:[22,22.2,22.4,22.3,22.6,22.8,23,22.9,23.2,23.4,23.6,23.5,23.7,23.9,24.1,24,24.2,24.4,24.3,24.5,24.7,24.6,24.8,25,24.9,25.1,25,25.2,25.4,24],districts:[{n:'العزيزية',p:32,cnt:1200,area:128,chg:4.2},{n:'الفيصلية',p:28,cnt:1400,area:135,chg:3.1},{n:'الشاطئ',p:38,cnt:880,area:122,chg:4.8},{n:'الجلوية',p:22,cnt:1800,area:142,chg:1.6},{n:'الحمراء',p:18,cnt:1940,area:148,chg:0.8},{n:'النور',p:16,cnt:1180,area:155,chg:-0.4}]}},أرض:{بيع:{kpis:{avg:1600,listings:2400,area:620,topDistrict:'الملك فيصل',avgChg:-1.2,listChg:-2.8,areaChg:0.6,topChg:0.8},trend:[1750,1740,1730,1720,1710,1700,1690,1680,1670,1660,1655,1650,1645,1640,1635,1630,1625,1620,1618,1615,1613,1612,1610,1610,1608,1608,1606,1605,1605,1600],districts:[{n:'الملك فيصل',p:2400,cnt:280,area:680,chg:0.8},{n:'العنود',p:2000,cnt:320,area:640,chg:-0.6},{n:'الشاطئ',p:3200,cnt:180,area:580,chg:1.4},{n:'الربيع',p:1400,cnt:380,area:700,chg:-2.1},{n:'الأمانة',p:1100,cnt:420,area:750,chg:-3.4},{n:'الجنوبية',p:900,cnt:820,area:820,chg:-4.8}]},إيجار:{kpis:{avg:6,listings:180,area:620,topDistrict:'الصناعية',avgChg:0.8,listChg:1.2,areaChg:0.4,topChg:1.6},trend:[5.5,5.6,5.6,5.7,5.7,5.7,5.8,5.8,5.9,5.9,5.9,6,6,6,6.1,6.1,6.1,6.1,6.2,6.2,6.2,6.2,6.2,6.3,6.3,6.3,6.3,6.4,6.4,6],districts:[{n:'الصناعية',p:9,cnt:36,area:2800,chg:1.6},{n:'المدينة الصناعية',p:7,cnt:44,area:3500,chg:1.2},{n:'الأمانة',p:5,cnt:48,area:4200,chg:0.8},{n:'الميناء',p:8,cnt:28,area:2000,chg:1.4},{n:'الشمالية',p:4,cnt:24,area:5000,chg:0.2},{n:'الجنوبية',p:3,cnt:20,area:6500,chg:-0.8}]}}},
+  'مكة':{فيلا:{بيع:{kpis:{avg:4800,listings:5200,area:320,topDistrict:'العزيزية',avgChg:3.6,listChg:-1.4,areaChg:0.2,topChg:5.2},trend:[4500,4520,4540,4530,4560,4580,4600,4590,4620,4640,4660,4650,4680,4700,4720,4710,4730,4750,4740,4760,4780,4770,4790,4810,4800,4820,4810,4830,4850,4800],districts:[{n:'العزيزية',p:6200,cnt:480,area:380,chg:5.2},{n:'الشوقية',p:5400,cnt:420,area:340,chg:3.8},{n:'العابدية',p:4200,cnt:560,area:300,chg:2.6},{n:'الزاهر',p:5800,cnt:380,area:360,chg:4.4},{n:'الششة',p:3600,cnt:640,area:280,chg:1.8},{n:'الجعفرية',p:3200,cnt:720,area:260,chg:0.9}]},إيجار:{kpis:{avg:58,listings:3800,area:320,topDistrict:'العزيزية',avgChg:5.4,listChg:2.8,areaChg:-0.2,topChg:7.2},trend:[52,52.5,53,52.8,53.4,54,54.3,54.1,54.8,55.2,55.6,55.4,56,56.4,56.8,56.6,57.2,57.6,57.4,57.9,58.2,58,58.6,59,58.8,59.2,59,59.5,59.8,58],districts:[{n:'العزيزية',p:82,cnt:540,area:290,chg:7.2},{n:'الشوقية',p:72,cnt:480,area:310,chg:5.8},{n:'الزاهر',p:88,cnt:420,area:280,chg:6.4},{n:'العابدية',p:54,cnt:680,area:330,chg:3.2},{n:'الششة',p:46,cnt:780,area:345,chg:2.1},{n:'النسيم',p:40,cnt:900,area:360,chg:1.4}]}},شقة:{بيع:{kpis:{avg:3900,listings:9800,area:135,topDistrict:'الزاهر',avgChg:4.8,listChg:1.2,areaChg:0.3,topChg:6.4},trend:[3600,3620,3640,3630,3660,3680,3700,3690,3720,3740,3760,3750,3780,3800,3820,3810,3830,3850,3840,3860,3880,3870,3890,3910,3900,3920,3910,3930,3950,3900],districts:[{n:'الزاهر',p:5600,cnt:1000,area:122,chg:6.4},{n:'العزيزية',p:4800,cnt:1200,area:130,chg:5.1},{n:'الشوقية',p:4200,cnt:1400,area:138,chg:3.8},{n:'الجميزة',p:3400,cnt:1800,area:145,chg:2.4},{n:'العابدية',p:2900,cnt:2200,area:152,chg:1.6},{n:'النسيم',p:2500,cnt:2200,area:158,chg:0.8}]},إيجار:{kpis:{avg:46,listings:14200,area:135,topDistrict:'الزاهر',avgChg:6.8,listChg:3.6,areaChg:0.2,topChg:8.6},trend:[40,40.5,41,40.8,41.4,42,42.3,42.1,42.7,43.1,43.5,43.3,44,44.4,44.8,44.6,45.2,45.6,45.4,45.9,46.2,46,46.6,47.1,46.9,47.3,47.1,47.6,47.9,46],districts:[{n:'الزاهر',p:68,cnt:1600,area:120,chg:8.6},{n:'العزيزية',p:58,cnt:1900,area:128,chg:7.1},{n:'الشوقية',p:52,cnt:2200,area:135,chg:5.4},{n:'الجميزة',p:44,cnt:2800,area:142,chg:3.8},{n:'العابدية',p:38,cnt:3200,area:150,chg:2.4},{n:'النسيم',p:32,cnt:2500,area:156,chg:1.2}]}},أرض:{بيع:{kpis:{avg:3200,listings:2800,area:580,topDistrict:'العوالي',avgChg:-0.8,listChg:-4.2,areaChg:0.8,topChg:1.2},trend:[3400,3380,3360,3340,3320,3300,3280,3260,3250,3240,3235,3230,3225,3220,3215,3210,3205,3205,3202,3200,3202,3200,3202,3204,3202,3206,3204,3206,3210,3200],districts:[{n:'العوالي',p:4800,cnt:280,area:650,chg:1.2},{n:'الشوقية',p:4200,cnt:320,area:600,chg:0.4},{n:'العزيزية',p:3800,cnt:360,area:580,chg:-0.8},{n:'النسيم',p:2600,cnt:480,area:620,chg:-2.1},{n:'الرصيفة',p:2100,cnt:540,area:680,chg:-3.4},{n:'الحجون',p:3600,cnt:240,area:560,chg:0.8}]},إيجار:{kpis:{avg:12,listings:240,area:580,topDistrict:'الحجون',avgChg:1.2,listChg:1.8,areaChg:0.6,topChg:2.4},trend:[11,11.1,11.2,11.2,11.3,11.4,11.4,11.5,11.5,11.6,11.7,11.7,11.8,11.8,11.9,11.9,12,12,12.1,12.1,12.2,12.1,12.2,12.3,12.2,12.3,12.4,12.3,12.4,12],districts:[{n:'الحجون',p:18,cnt:38,area:1600,chg:2.4},{n:'الشوقية التجاري',p:15,cnt:44,area:1800,chg:1.8},{n:'العزيزية',p:12,cnt:52,area:2200,chg:1.4},{n:'المسفلة',p:10,cnt:48,area:2600,chg:1.0},{n:'القشاشية',p:8,cnt:36,area:3200,chg:0.6},{n:'أم الجود',p:6,cnt:22,area:4500,chg:-0.8}]}}}
+};
+
+// ── STATE ─────────────────────────────────────────────────────
+let city='الرياض', type='فيلا', tx='بيع';
+let tChart=null, dChart=null, bChart=null;
+
+function getData(){return CITIES[city][type][tx]}
+
+// ── FILTER LOGIC ──────────────────────────────────────────────
+function setCity(v,btn){city=v;updateGroup(btn,'.fp','الرياض جدة الدمام مكة'.split(' '));render()}
+function setType(v,btn){type=v;updateGroup(btn,'.fp','فيلا شقة أرض'.split(' '));render()}
+function setTx(v,btn){tx=v;updateGroup(btn,'.fp','بيع إيجار'.split(' '));render()}
+function updateGroup(btn,sel,vals){
+  document.querySelectorAll(sel).forEach(b=>{if(vals.includes(b.textContent.trim()))b.classList.remove('on')});
+  btn.classList.add('on');
+}
+
+// ── RENDER ────────────────────────────────────────────────────
+function fmt(n,d=0){return n==null?'—':Number(n).toLocaleString('ar-SA',{maximumFractionDigits:d})}
+function chgTag(v){
+  if(v==null)return'<span class="ktag nt">—</span>';
+  const c=v>0?'up':v<0?'dn':'nt', arr=v>0?'↑':v<0?'↓':'→';
+  return`<span class="ktag ${c}">${arr} ${Math.abs(v).toFixed(1)}%</span>`;
+}
+
+function render(){
+  const d=getData();
+  const {kpis,trend,districts}=d;
+
+  // KPIs
+  document.getElementById('k1').textContent=fmt(kpis.avg);
+  document.getElementById('k2').textContent=fmt(kpis.listings);
+  document.getElementById('k3').textContent=fmt(kpis.area);
+  document.getElementById('k4').textContent=kpis.topDistrict;
+  document.getElementById('k1t').outerHTML=chgTag(kpis.avgChg).replace('class="ktag','id="k1t" class="ktag');
+  document.getElementById('trendCity').textContent=`${city} · ${type} · ${tx}`;
+
+  // dates
+  const now=new Date();
+  document.getElementById('tdate').textContent=now.toLocaleDateString('ar-SA',{year:'numeric',month:'long',day:'numeric'});
+
+  // TREND CHART
+  const labels=Array.from({length:30},(_,i)=>{const d=new Date(now);d.setDate(d.getDate()-29+i);return`${d.getDate()}/${d.getMonth()+1}`});
+  if(tChart)tChart.destroy();
+  tChart=new Chart(document.getElementById('trendC'),{
+    type:'line',
+    data:{labels,datasets:[{data:trend,borderColor:'#c8a45a',backgroundColor:'rgba(200,164,90,0.07)',borderWidth:2.5,fill:true,tension:0.4,pointRadius:0,pointHoverRadius:5,pointHoverBackgroundColor:'#c8a45a'}]},
+    options:{responsive:true,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${fmt(ctx.raw)} ر.س/م²`}}},scales:{x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#6b7a96',maxTicksLimit:8,font:{size:10}}},y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#6b7a96',font:{size:10}}}}}
+  });
+
+  // DONUT
+  const dtypes=['فيلا','شقة','أرض','تجاري'];
+  const shares=[38,42,12,8];
+  if(dChart)dChart.destroy();
+  dChart=new Chart(document.getElementById('donutC'),{
+    type:'doughnut',
+    data:{labels:dtypes,datasets:[{data:shares,backgroundColor:['#c8a45a','#20d4b8','#60a5fa','#f16a6a'],borderColor:'#111827',borderWidth:3,hoverOffset:6}]},
+    options:{responsive:true,cutout:'68%',plugins:{legend:{position:'bottom',labels:{color:'#6b7a96',font:{size:11},padding:10,boxWidth:12}}}}
+  });
+
+  // BAR (blurred paywall)
+  const cities=['الرياض','جدة','مكة','الدمام'];
+  const avgs=[3421,4200,4800,2800];
+  if(bChart)bChart.destroy();
+  bChart=new Chart(document.getElementById('barC'),{
+    type:'bar',
+    data:{labels:cities,datasets:[{data:avgs,backgroundColor:['#c8a45a','#20d4b8','#60a5fa','#f16a6a'],borderRadius:6,borderSkipped:false}]},
+    options:{responsive:true,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{color:'#6b7a96',font:{size:11}}},y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#6b7a96',font:{size:10}}}}}
+  });
+
+  // DISTRICT HEATMAP
+  const maxP=Math.max(...districts.map(d=>d.p));
+  document.getElementById('hmap').innerHTML=districts.map(d=>`
+    <div class="htile">
+      <div class="hn">${d.n}</div>
+      <div class="hp">${fmt(d.p)}<span class="hunit"> ر.س/م²</span></div>
+      <div class="hunit">${fmt(d.cnt)} إعلان · ${fmt(d.area)} م²</div>
+      <div style="margin-top:6px;font-size:.72rem">${chgTag(d.chg)}</div>
+      <div class="hbar" style="width:${Math.round(d.p/maxP*100)}%"></div>
+    </div>
+  `).join('');
+
+  // TABLE
+  const sorted=[...districts].sort((a,b)=>b.p-a.p);
+  const rankClass=i=>i===0?'r1':i===1?'r2':i===2?'r3':'';
+  document.getElementById('tbody').innerHTML=sorted.map((d,i)=>`
+    <tr>
+      <td><span class="rank ${rankClass(i)}">${i+1}</span></td>
+      <td class="tc">${d.n}</td>
+      <td class="tm">${city}</td>
+      <td class="tp">${fmt(d.p)}</td>
+      <td class="tm">${fmt(d.cnt)}</td>
+      <td class="tm">${fmt(d.area)} م²</td>
+      <td>${chgTag(d.chg)}</td>
+    </tr>
+  `).join('');
+}
+
+// ── TICKER ────────────────────────────────────────────────────
+function buildTicker(){
+  const items=[
+    {l:'الرياض · فيلا · بيع',v:'3,421',chg:4.2},{l:'جدة · شقة · إيجار',v:'44',chg:6.3},
+    {l:'مكة · فيلا · بيع',v:'4,800',chg:3.6},{l:'الدمام · شقة · بيع',v:'2,200',chg:1.8},
+    {l:'الرياض · أرض · بيع',v:'1,850',chg:-2.1},{l:'جدة · فيلا · إيجار',v:'52',chg:6.1},
+    {l:'مكة · شقة · إيجار',v:'46',chg:6.8},{l:'الدمام · فيلا · إيجار',v:'36',chg:3.2},
+  ];
+  const html=items.map(it=>`<span class="tick"><strong>${it.l}</strong> ${it.v} ر.س/م² <span class="${it.chg>0?'u':'d'}">${it.chg>0?'▲':'▼'} ${Math.abs(it.chg)}%</span></span>`).join('');
+  document.getElementById('ticker').innerHTML=html+html;
+}
+
+// ── MODAL ─────────────────────────────────────────────────────
+let leads=[];
+function openModal(plan){
+  document.getElementById('mplan').textContent='خطة: '+plan;
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal(){document.getElementById('modal').classList.remove('open')}
+function submitLead(){
+  const email=document.getElementById('memail').value;
+  const name=document.getElementById('mname').value;
+  if(!email.includes('@')){alert('أدخل بريد صحيح');return}
+  leads.push({email,name,plan:document.getElementById('mplan').textContent,date:new Date().toISOString()});
+  console.log('LEADS:',JSON.stringify(leads,null,2));
+  closeModal();
+  alert('✅ تم! سنتواصل معك خلال 24 ساعة');
+}
+
+// ── INIT ──────────────────────────────────────────────────────
+buildTicker();
+render();
+</script>
+</body>
+</html>
